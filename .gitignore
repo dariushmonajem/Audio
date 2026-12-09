@@ -1,0 +1,38 @@
+
+# Node.js
+node_modules/
+npm-debug.log*
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Logs
+*.log
+
+# Generated files
+dist/
+build/
+coverage/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+# Generated audio
+backend/outputs/*.wav
+backend/outputs/*.mp3
+
+# Piper model weights
+models/*.onnx

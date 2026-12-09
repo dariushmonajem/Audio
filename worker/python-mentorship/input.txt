@@ -1,0 +1,3 @@
+Python is a programming language.
+Python is useful for automation.
+I am learning Python.
