@@ -1,474 +1,234 @@
-# Audio — Multilingual Text-to-Speech System
+# ALFRED — Text-to-Speech Web Application
 
-A multilingual Text-to-Speech (TTS) system built around **Piper TTS** and ONNX voice models, with support for English and Persian speech synthesis.
+A local-first text-to-speech app: browser UI → Express API → Python worker → WAV audio.
 
-The project is organized into separate frontend, backend, worker, and model components to keep the user interface, API layer, audio processing, and voice models isolated from each other.
-
----
-
-## Features
-
-* Text-to-Speech (TTS) generation
-* English speech synthesis
-* Persian speech synthesis
-* Local ONNX voice models
-* Piper TTS integration
-* Separate frontend and backend architecture
-* Dedicated worker for audio processing
-* Extensible model directory for adding additional voices
+> **Status:** Early development. Text-to-speech works end-to-end. PDF upload and Piper integration are incomplete.
 
 ---
 
-## Project Architecture
+## Table of Contents
 
-The project is divided into four main components:
+1. [Overview](#1-overview)
+2. [Feature Status](#2-feature-status)
+3. [Architecture](#3-architecture)
+4. [Tech Stack](#4-tech-stack)
+5. [Repository Structure](#5-repository-structure)
+6. [Requirements](#6-requirements)
+7. [Setup](#7-setup)
+8. [Running the App](#8-running-the-app)
+9. [API Reference](#9-api-reference)
+10. [Known Issues](#10-known-issues)
+11. [Roadmap](#11-roadmap)
+12. [Contributing](#12-contributing)
+13. [License](#13-license)
 
-```text
+---
+
+## 1. Overview
+
+| Item | Detail |
+|---|---|
+| Purpose | Convert text to speech through a web interface |
+| Active TTS engine | `edge-tts` (online, Microsoft service) |
+| Originally planned engine | Piper TTS with local ONNX models (code present but commented out) |
+| Target languages | English and Persian |
+| UI language | Persian labels |
+
+**Request flow**
+
+1. User enters text in the browser.
+2. Frontend sends it to the Express backend.
+3. Backend writes the text to a temporary file and runs the Python worker.
+4. Worker synthesises audio and writes a WAV file.
+5. Backend returns the WAV; browser plays it and offers a download.
+
+---
+
+## 2. Feature Status
+
+| Feature | Status | Notes |
+|---|---|---|
+| Text → speech via web form | ✅ Working | |
+| `POST /convert` endpoint | ✅ Working | Empty text returns `400` |
+| Audio player + download link | ✅ Working | |
+| CORS for local development | ✅ Working | |
+| PDF upload | ❌ Broken | `UPLOAD_URL` undefined in frontend; no backend endpoint |
+| Piper / ONNX local voices | 🚧 Incomplete | Commented-out code in `worker.py` |
+| Voice selection in UI | 🚧 Incomplete | Worker accepts a voice arg; backend never passes it (defaults to `en-US-JennyNeural`) |
+| Automated tests | ❌ None | `npm test` is a placeholder |
+
+---
+
+## 3. Architecture
+
+```
+Browser (frontend/)
+      │  POST /convert  {"text": "..."}
+      ▼
+Express backend (backend/server.js)  :5000
+      │  writes outputs/input.txt, runs worker
+      ▼
+Python worker (worker/worker.py)
+      │  writes outputs/output.wav
+      ▼
+WAV file → HTTP response → browser player
+```
+
+| Component | Responsibility |
+|---|---|
+| **Frontend** | Static HTML/CSS/JS. Calls `http://localhost:5000/convert`, builds an object URL, shows player and download link. |
+| **Backend** | Express 5 on port `5000`. Uses `cors` and `express.json()`. Validates input, invokes the worker via `child_process.exec`, returns `output.wav`. |
+| **Worker** | Reads a UTF-8 text file and writes a WAV using `edge_tts.Communicate(text, voice).save(...)`. Optional third argument sets the voice. |
+
+---
+
+## 4. Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | HTML, CSS, vanilla JavaScript |
+| Backend | Node.js, Express 5, `cors` |
+| Worker | Python 3, `edge-tts`, `asyncio` |
+| Planned TTS | Piper TTS, ONNX models |
+
+---
+
+## 5. Repository Structure
+
+```
 Audio/
 ├── backend/
+│   ├── outputs/               # Generated text and audio (runtime)
+│   ├── package.json
+│   └── server.js              # Express API
 ├── frontend/
-├── models/
-└── worker/
+│   ├── index.html
+│   ├── script.js
+│   └── style.css
+├── models/                    # Reserved for Piper ONNX voices
+│   ├── en_US-ljspeech-high.onnx(.json)
+│   └── fa_IR-mana-medium.onnx(.json)
+├── worker/
+│   ├── python-mentorship/     # Unrelated practice files
+│   └── worker.py              # Speech synthesis worker
+├── READ ME                    # Legacy file
+└── README.md
 ```
 
-### Frontend
-
-The `frontend` component provides the user interface.
-
-Its responsibilities include:
-
-* Accepting text input
-* Selecting the required language/model
-* Sending TTS requests to the backend
-* Receiving generated audio
-* Playing or providing the generated audio to the user
-
-### Backend
-
-The `backend` component provides the application/API layer.
-
-Its responsibilities include:
-
-* Receiving requests from the frontend
-* Validating input
-* Handling TTS requests
-* Communicating with the worker
-* Returning generated audio or the corresponding result
-
-### Worker
-
-The `worker` component is responsible for the actual audio generation process.
-
-The general processing flow is:
-
-```text
-User Text
-    │
-    ▼
-  Backend
-    │
-    ▼
-  Worker
-    │
-    ▼
- Piper TTS
-    │
-    ▼
- ONNX Voice Model
-    │
-    ▼
- Generated Audio
-```
-
-Separating the worker from the backend allows audio generation to be handled independently from the API layer.
-
-### Models
-
-The `models` directory contains the Piper voice models used by the application.
-
-Each Piper voice normally consists of an ONNX model and its corresponding JSON configuration:
-
-```text
-model.onnx
-model.onnx.json
-```
+> The worker does **not** currently load anything from `models/`.
 
 ---
 
-# Installation
+## 6. Requirements
 
-## 1. Clone the Repository
+| Requirement | Detail |
+|---|---|
+| Node.js | 18+ recommended (no `engines` field is set) |
+| Python | 3.x with `pip` |
+| Python package | `edge-tts` |
+| Network | Internet access (edge-tts uses Microsoft's online service) |
+| Database | None |
+
+---
+
+## 7. Setup
 
 ```bash
+# 1. Clone
 git clone https://github.com/dariushmonajem/Audio.git
 cd Audio
-```
 
----
+# 2. Backend dependencies
+cd backend && npm install && cd ..
 
-## 2. Prepare the Models Directory
-
-Create the models directory if it does not already exist:
-
-```bash
-mkdir -p models
-```
-
-The final project structure should look similar to:
-
-```text
-Audio/
-├── backend/
-├── frontend/
-├── worker/
-└── models/
-    ├── en_US-ljspeech-high.onnx
-    ├── en_US-ljspeech-high.onnx.json
-    ├── fa_IR-mana-medium.onnx
-    └── fa_IR-mana-medium.onnx.json
-```
-
----
-
-# Download Piper Models
-
-The application uses Piper ONNX voice models for speech synthesis.
-
-## English — High Quality
-
-The English voice model is:
-
-```text
-en_US-ljspeech-high
-```
-
-Download the following files:
-
-* [en_US-ljspeech-high.onnx](https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/high/en_US-ljspeech-high.onnx)
-* [en_US-ljspeech-high.onnx.json](https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/high/en_US-ljspeech-high.onnx.json)
-
-Place both files inside:
-
-```text
-models/
-```
-
-The resulting structure should be:
-
-```text
-models/
-├── en_US-ljspeech-high.onnx
-└── en_US-ljspeech-high.onnx.json
-```
-
-Source:
-
-[Rhasspy Piper Voices — English US LJSpeech High](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/high)
-
----
-
-## Persian
-
-The Persian voice model is:
-
-```text
-fa_IR-mana-medium
-```
-
-The model is provided by:
-
-[MahtaFetrat/Mana-Persian-Piper](https://huggingface.co/MahtaFetrat/Mana-Persian-Piper)
-
-Download:
-
-```text
-fa_IR-mana-medium.onnx
-fa_IR-mana-medium.onnx.json
-```
-
-Place the files inside:
-
-```text
-models/
-```
-
-The resulting structure should be:
-
-```text
-models/
-├── fa_IR-mana-medium.onnx
-└── fa_IR-mana-medium.onnx.json
-```
-
----
-
-# Python Environment
-
-If the backend or worker requires Python dependencies, create a virtual environment:
-
-### Linux / macOS
-
-```bash
+# 3. Python environment
 python3 -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install edge-tts
 ```
 
-### Windows
+No `requirements.txt` exists; `edge-tts` is the only confirmed dependency.
 
-```powershell
-python -m venv .venv
-.venv\Scripts\activate
-```
+---
 
-Install the project dependencies according to the dependency files provided in the repository.
+## 8. Running the App
 
-For Piper TTS:
+**Start the backend**
 
 ```bash
-pip install piper-tts
+cd backend
+npm start
+```
+
+Expected output:
+
+```
+Server running on http://localhost:5000
+Output folder: /path/to/Audio/backend/outputs
+```
+
+**Open the frontend**
+
+Open `frontend/index.html` in a browser, or serve the folder with any static server. The backend must be running on port `5000`.
+
+**Quick API test**
+
+```bash
+curl -X POST http://localhost:5000/convert \
+  -H "Content-Type: application/json" \
+  -d '{"text":"Hello from ALFRED"}' \
+  --output test.wav
 ```
 
 ---
 
-# Model Requirements
+## 9. API Reference
 
-Each voice model must have its corresponding configuration file.
+### `POST /convert`
 
-For example:
-
-```text
-en_US-ljspeech-high.onnx
-en_US-ljspeech-high.onnx.json
-```
-
-and:
-
-```text
-fa_IR-mana-medium.onnx
-fa_IR-mana-medium.onnx.json
-```
-
-Do not rename the `.onnx` or `.onnx.json` files unless the application configuration is updated accordingly.
+| | |
+|---|---|
+| Content-Type | `application/json` |
+| Body | `{ "text": "string" }` |
+| Success | `200` — binary WAV file |
+| Error | `400` — JSON error when `text` is empty |
 
 ---
 
-# Testing a Piper Model
+## 10. Known Issues
 
-A Piper voice can be tested independently before running the complete application.
-
-Example:
-
-```python
-import wave
-from piper import PiperVoice
-
-voice = PiperVoice.load(
-    "models/fa_IR-mana-medium.onnx"
-)
-
-with wave.open("test.wav", "wb") as wav_file:
-    voice.synthesize_wav(
-        "سلام به همگی!",
-        wav_file
-    )
-```
-
-If the model is loaded successfully, the generated audio will be written to:
-
-```text
-test.wav
-```
+| # | Issue | Location | Suggested fix |
+|---|---|---|---|
+| 1 | `UPLOAD_URL` is undefined, so PDF upload fails | `frontend/script.js` | Define it, or hide the PDF UI until ready |
+| 2 | No PDF endpoint | `backend/server.js` | Add PDF text extraction route feeding `/convert` |
+| 3 | Voice is never passed to the worker | `backend/server.js` | Forward a `voice` field from the request |
+| 4 | Piper code commented out | `worker/worker.py` | Reactivate and test, or remove |
+| 5 | No tests, no `requirements.txt`, no root `LICENSE` | repo root | Add them |
 
 ---
 
-# Audio Generation Flow
+## 11. Roadmap
 
-The complete application flow can be represented as:
-
-```text
-┌──────────────┐
-│    User      │
-└──────┬───────┘
-       │
-       │ Text
-       ▼
-┌──────────────┐
-│   Frontend   │
-└──────┬───────┘
-       │
-       │ API Request
-       ▼
-┌──────────────┐
-│   Backend    │
-└──────┬───────┘
-       │
-       │ Processing Request
-       ▼
-┌──────────────┐
-│    Worker    │
-└──────┬───────┘
-       │
-       │ Piper TTS
-       ▼
-┌──────────────┐
-│ ONNX Model   │
-└──────┬───────┘
-       │
-       │ Generated Audio
-       ▼
-┌──────────────┐
-│ Audio Output │
-└──────────────┘
-```
+- [ ] Fix PDF upload and add backend extraction
+- [ ] Add voice and language selection (UI → backend → worker)
+- [ ] Complete Piper integration with local ONNX models
+- [ ] Add backend and worker tests
+- [ ] Add `requirements.txt` and a root `LICENSE`
 
 ---
 
-# Supported Voices
+## 12. Contributing
 
-| Language     | Model                 | Format |
-| ------------ | --------------------- | ------ |
-| English (US) | `en_US-ljspeech-high` | ONNX   |
-| Persian      | `fa_IR-mana-medium`   | ONNX   |
+1. Fork the repository.
+2. Create a branch: `git checkout -b feature/your-feature`.
+3. Keep changes focused; avoid touching unrelated files.
+4. Test the backend and worker locally.
+5. Open a pull request describing what changed and what remains incomplete.
 
----
-
-# Directory Structure
-
-```text
-Audio/
-│
-├── backend/
-│   └── Backend/API implementation
-│
-├── frontend/
-│   └── User interface
-│
-├── models/
-│   ├── en_US-ljspeech-high.onnx
-│   ├── en_US-ljspeech-high.onnx.json
-│   ├── fa_IR-mana-medium.onnx
-│   └── fa_IR-mana-medium.onnx.json
-│
-└── worker/
-    └── Audio processing / TTS worker
-```
+Do not commit generated audio or large ONNX models unless `.gitignore` allows it.
 
 ---
 
-# Adding a New Voice
+## 13. License
 
-Piper supports multiple voice models.
-
-To add another voice:
-
-1. Download the compatible Piper `.onnx` model.
-2. Download its corresponding `.onnx.json` configuration file.
-3. Place both files inside the `models/` directory.
-4. Update the application configuration if the new model needs to be explicitly registered.
-5. Test the model independently before using it through the application.
-
-Example:
-
-```text
-models/
-├── en_US-ljspeech-high.onnx
-├── en_US-ljspeech-high.onnx.json
-├── fa_IR-mana-medium.onnx
-├── fa_IR-mana-medium.onnx.json
-└── new_voice.onnx
-    new_voice.onnx.json
-```
-
----
-
-# Troubleshooting
-
-## Model Not Found
-
-If the application cannot find a model, verify that:
-
-* The model exists inside `models/`.
-* The `.onnx` file name is correct.
-* The corresponding `.onnx.json` file exists.
-* The configured model path matches the actual file location.
-
-Example:
-
-```text
-models/fa_IR-mana-medium.onnx
-models/fa_IR-mana-medium.onnx.json
-```
-
----
-
-## Model Loading Error
-
-If Piper cannot load a model, check:
-
-* The ONNX file was downloaded completely.
-* The JSON configuration belongs to the same model.
-* The file was not renamed incorrectly.
-* The installed Piper version is compatible with the model.
-
----
-
-## No Audio Output
-
-If the model loads successfully but no audio is produced, verify:
-
-1. The input text is not empty.
-2. The worker is running.
-3. The selected model exists.
-4. The output directory is writable.
-5. The generated WAV/audio file is being returned correctly by the backend.
-
----
-
-# Development
-
-The project is designed so that the frontend, backend, worker, and voice models can be developed and maintained independently.
-
-A typical development setup is:
-
-```text
-Frontend
-   │
-   ▼
-Backend API
-   │
-   ▼
-Worker
-   │
-   ▼
-Piper
-   │
-   ▼
-ONNX Voice Model
-```
-
----
-
-# License
-
-The license of the application and the licenses of the individual voice models should be checked separately.
-
-The project source code and third-party Piper voice models may have different licensing terms.
-
-Before redistributing a model or generated voice assets, review the license associated with that specific model.
-
----
-
-# References
-
-* [Audio — GitHub Repository](https://github.com/dariushmonajem/Audio)
-* [Piper Voices — Hugging Face](https://huggingface.co/rhasspy/piper-voices)
-* [English LJSpeech High Model](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/high)
-* [Mana Persian Piper](https://huggingface.co/MahtaFetrat/Mana-Persian-Piper)
-
----
-
-## Project Status
-
-This project is under development.
-
-The architecture is designed to support additional languages and Piper voice models in the future.
+The backend package declares **ISC**. There is no project-wide `LICENSE` file yet. `edge-tts` and any Piper voice models have their own licenses; check them before redistribution.
