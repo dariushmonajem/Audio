@@ -87,7 +87,7 @@ app.post('/api/convert', (req, res) => {
             return res.status(400).json({ error: 'متن رو وارد کن' });
         }
 
-        const cleaned = text.replace(/\r?\n+/g, ' ').trim();
+        const cleaned = text.replace(/\r\n/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
         const inputFile = path.join(OUTPUT_DIR, 'input.txt');
         const outputFile = path.join(OUTPUT_DIR, 'output.mp3');
         const workerPath = path.join(__dirname, '..', 'worker', 'worker.py');
