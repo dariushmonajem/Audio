@@ -1,18 +1,31 @@
 {
-  "dependencies": {
-    "cors": "^2.8.6",
-    "express": "^5.3.0"
-  },
-  "name": "backend",
+  "name": "audio-tts-backend",
   "version": "1.0.0",
-  "description": "",
+  "description": "TTS backend with Express and Piper",
   "main": "server.js",
+  "type": "commonjs",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev": "nodemon server.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs"
+  "keywords": [
+    "tts",
+    "express",
+    "piper",
+    "pdf"
+  ],
+  "author": "Dariush Monajem",
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "multer": "^1.4.5-lts.1",
+    "pdf-parse": "^1.1.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
 }

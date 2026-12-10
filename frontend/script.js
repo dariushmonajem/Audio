@@ -8,9 +8,14 @@ const downloadLink = document.getElementById('downloadLink');
 // المنت‌های آپلود
 const fileInput = document.getElementById('fileInput');
 const uploadBtn = document.getElementById('uploadBtn');
+const ConvertBtn = document.getElementById('ConvertBtn');
 const uploadStatus = document.getElementById('uploadStatus');
+
 // آدرس بک‌اند (آفلاین)
-const API_URL = 'http://localhost:5000/convert';
+const API_BASE_URL = 'http://localhost:5000/api';
+const Api_PDF_URL_Convertor = 'http://localhost:5000/api/pdf/convert';
+const Api_PDF_URL_Recive = 'http://localhost:5000/api/pdf/Send';
+const API_URL = 'http://localhost:5000/api/convert';
 // ==========================================
 // 📤 آپلود فایل PDF
 // ==========================================
@@ -23,14 +28,14 @@ uploadBtn.addEventListener('click', async () => {
     }
 
     uploadBtn.disabled = true;
-    uploadStatus.textContent = '⏳ در حال آپلود و پردازش...';
+    uploadStatus.textContent = '⏳ در حال آپلود...';
     uploadStatus.className = 'status loading';
 
     const formData = new FormData();
     formData.append('pdf', file);
 
     try {
-        const response = await fetch(UPLOAD_URL, {
+        const response = await fetch(Api_PDF_URL_Recive, {
             method: 'POST',
             body: formData
         });

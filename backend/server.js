@@ -1,79 +1,131 @@
+// ==================packages and dependencies==================
 const express = require('express');
 const cors = require('cors');
+const multer = require('multer');
 const path = require('path');
-const { exec } = require('child_process');
 const fs = require('fs');
-
-const app = express();
+const { exec } = require('child_process');
+const pdfParse = require('pdf-parse');
+const crypto = require('crypto')
+const app = express()
 const PORT = 5000;
 
-// ========== Middleware ==========
 app.use(cors());
 app.use(express.json());
-
-// ========== پوشه خروجی ==========
+// ==================folder path========================
+const ROOT_DIR = path.join(__dirname, '..');
+const UPLOAD_DIR = path.join(ROOT_DIR, 'uploads', 'pdf');
 const OUTPUT_DIR = path.join(__dirname, 'outputs');
-if (!fs.existsSync(OUTPUT_DIR)) {
-    fs.mkdirSync(OUTPUT_DIR);
-}
+// ================== make folder  base on path========================
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+
+//==================multer========================
+// ---------- multer Storage ---------
+const storage = multer.diskStorage({
+    destination: (req, file, cb) => {cb(null, UPLOAD_DIR);},
+    filename:(req,file,cb) =>{ 
+             const unique = Date.now() + '-' + Math.round(Math.random() * 1e9);
+             cb(null, unique + '-' + file.originalname);
+        },
+    }
+);
+// ---------- multer Upload ---------
+const upload = multer({
+    storage,
+    fileFilter: (req, file, cb) => {
+        if (file.mimetype === 'application/pdf') cb(null, true);
+        else cb(new Error('Only PDF files are allowed'), false);
+    },
+    limits: { fileSize: 20 * 1024 * 1024 }
+});
+// ---------- health ----------
+app.get('/', (req, res) => {
+    res.send('✅ Server is running!');
+});
 
 // ========== مسیر اصلی ==========
 app.get('/', (req, res) => {
     res.send('✅ Server is running! Use POST /convert');
 });
 
-// ========== API تبدیل ==========
-app.post('/convert', (req, res) => {
-    const { text } = req.body;
 
-    if (!text || text.trim() === '') {
-        return res.status(400).json({ error: 'متن رو وارد کن' });
+// ---------- PDF upload ----------
+app.post('/api/pdf/Send', upload.single('pdf'), async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ error: 'No PDF file uploaded' });
+        }
+
+        const buffer = await fs.promises.readFile(req.file.path);
+        const parsed = await pdfParse(buffer);
+        const text = parsed.text.trim();
+
+        if (!text) {
+            return res.status(422).json({ error: 'PDF has no extractable text (scanned PDF?)' });
+        }
+
+        res.json({
+            success: true,
+            fileName: req.file.originalname,
+            storedPath: req.file.path,
+            textLength: text.length,
+            textPreview: text.slice(0, 500),
+            fullText: text
+        });
+    } catch (error) {
+        console.error('❌ PDF upload error:', error);
+        res.status(500).json({ error: error.message });
     }
+});
 
-    
-    const cleanedText = text.replace(/\n+/g, ' ').replace(/\r+/g, ' ');
-    // ========== مسیر فایل‌ها ==========
-    const inputFile = path.join(OUTPUT_DIR, 'input.txt');
-    const outputFile = path.join(OUTPUT_DIR, 'output.wav');
-
-    // ========== ذخیره متن در فایل ==========
-    fs.writeFileSync(inputFile,cleanedText, 'utf-8');
-
-    // ========== مسیر worker.py ==========
-    const workerPath = path.join(__dirname, '../worker/worker.py');
-
-    // ========== اجرای worker با آرگومان‌های درست ==========
-    const command = `python "${workerPath}" "${inputFile}" "${outputFile}"`;
-
-    console.log(`⏳ Running: ${command}`);
-
-    exec(command, (error, stdout, stderr) => {
-        if (error) {
-            console.error('❌ Error:', stderr);
-            return res.status(500).json({ error: 'خطا در تبدیل: ' + stderr });
+// ---------- TTS convert ----------
+app.post('/api/convert', (req, res) => {
+    try {
+        const { text } = req.body;
+        if (!text || text.trim() === '') {
+            return res.status(400).json({ error: 'متن رو وارد کن' });
         }
 
-        // ========== چک کردن فایل خروجی ==========
-        if (!fs.existsSync(outputFile)) {
-            return res.status(500).json({ error: 'فایل صوتی ساخته نشد' });
-        }
+        const cleaned = text.replace(/\r?\n+/g, ' ').trim();
+        const inputFile = path.join(OUTPUT_DIR, 'input.txt');
+        const outputFile = path.join(OUTPUT_DIR, 'output.wav');
+        const workerPath = path.join(__dirname, '..', 'worker', 'worker.py');
 
-        // ========== ارسال فایل به کاربر ==========
-        res.sendFile(outputFile, (err) => {
-            if (err) {
-                console.error('❌ Error sending file:', err);
-                return res.status(500).json({ error: 'خطا در ارسال فایل' });
+        fs.writeFileSync(inputFile, cleaned, 'utf-8');
+
+        const command = `python "${workerPath}" "${inputFile}" "${outputFile}"`;
+        console.log('⏳ Running:', command);
+
+        exec(command, (error, stdout, stderr) => {
+            if (error) {
+                console.error('❌ worker error:', stderr);
+                return res.status(500).json({ error: 'خطا در تبدیل: ' + stderr });
             }
 
-            // ========== (اختیاری) پاک کردن فایل‌های موقت ==========
-            // fs.unlinkSync(inputFile);
-            // fs.unlinkSync(outputFile);
+            if (!fs.existsSync(outputFile)) {
+                return res.status(500).json({ error: 'فایل صوتی ساخته نشد' });
+            }
+
+            res.sendFile(outputFile, (err) => {
+                if (err) console.error('❌ send error:', err);
+            });
         });
-    });
+    } catch (error) {
+        console.error('❌ convert error:', error);
+        res.status(500).json({ error: error.message });
+    }
 });
 
-// ========== اجرا ==========
-app.listen(PORT, () => {
-    console.log(`🚀 Server running on http://localhost:${PORT}`);
-    console.log(`📁 Output folder: ${OUTPUT_DIR}`);
+// ---------- multer error handler ----------
+app.use((err, req, res, next) => {
+    if (err instanceof multer.MulterError || err.message) {
+        return res.status(400).json({ error: err.message });
+    }
+    next();
 });
+
+app.listen(PORT, () => {
+    console.log(`🚀 Server on http://localhost:${PORT}`);
+    console.log(`📁 Uploads: ${UPLOAD_DIR}`);
+    console.log(`📁 Outputs: ${OUTPUT_DIR}`);});
