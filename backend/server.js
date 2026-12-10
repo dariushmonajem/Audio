@@ -89,7 +89,7 @@ app.post('/api/convert', (req, res) => {
 
         const cleaned = text.replace(/\r?\n+/g, ' ').trim();
         const inputFile = path.join(OUTPUT_DIR, 'input.txt');
-        const outputFile = path.join(OUTPUT_DIR, 'output.wav');
+        const outputFile = path.join(OUTPUT_DIR, 'output.mp3');
         const workerPath = path.join(__dirname, '..', 'worker', 'worker.py');
 
         fs.writeFileSync(inputFile, cleaned, 'utf-8');
