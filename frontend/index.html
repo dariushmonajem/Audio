@@ -7,39 +7,64 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="container">
-        <h1>📚 تبدیل کتاب به کتاب صوتی</h1>
-        <p class="subtitle">فایل PDF خود را آپلود کنید یا متن را مستقیماً وارد کنید</p>
+    <main class="container">
+        <header class="header">
+            <h1>📚 تبدیل کتاب به کتاب صوتی</h1>
+            <p class="subtitle">فایل PDF را آپلود کنید یا متن را مستقیم وارد کنید</p>
+        </header>
 
-        <!-- ========== بخش آپلود ========== -->
-        <div class="upload-section">
-            <h3>📤 آپلود فایل PDF</h3>
-            <input type="file" id="fileInput" accept=".pdf">
-            <button id="uploadBtn">Upload</button>
-            <button id="ConvertBtn">Convert</button>
+        <!-- آپلود -->
+        <section class="card">
+            <h2>📤 آپلود PDF</h2>
+            <div class="row">
+                <input type="file" id="fileInput" accept=".pdf,application/pdf">
+                <button id="uploadBtn" class="btn secondary">استخراج متن</button>
+            </div>
             <div id="uploadStatus" class="status"></div>
-        </div>
+        </section>
 
-        <hr>
+        <!-- متن -->
+        <section class="card">
+            <h2>✏️ متن</h2>
 
-        <!-- ========== بخش متن ========== -->
-        <div class="text-section">
-            <h3>✏️ یا متن را وارد کنید</h3>
-            <textarea id="textInput" rows="5" dir="ltr" placeholder="متن خود را اینجا بنویسید..."></textarea>
-            <button id="convertBtn">🔊 تبدیل به صدا</button>
-            <button id="clearBtn">🗑️ پاک کردن</button>
-        </div>
+            <div class="row options">
+                <label>
+                    زبان
+                    <select id="langSelect">
+                        <option value="fa">فارسی</option>
+                        <option value="en">English</option>
+                        <option value="mix">فارسی + انگلیسی</option>
+                        <option value="la">Latin</option>
+                    </select>
+                </label>
+                <label>
+                    از صفحه
+                    <input type="number" id="fromPage" min="1" placeholder="1">
+                </label>
+                <label>
+                    تا صفحه
+                    <input type="number" id="toPage" min="1" placeholder="آخر">
+                </label>
+            </div>
 
-        <!-- ========== وضعیت و پلیر ========== -->
-        <div id="status" class="status"></div>
-        <div id="audioContainer" class="audio-container" style="display:none;">
-            <hr>
-            <h3>🎵 فایل صوتی</h3>
-            <audio id="audioPlayer" controls style="width:100%;"></audio>
-            <br>
-            <a id="downloadLink" download="speech.wav">📥 دانلود فایل</a>
-        </div>
-    </div>
+            <textarea id="textInput" dir="rtl" placeholder="متن خود را اینجا بنویسید..."></textarea>
+            <div id="charCount" class="char-count"></div>
+
+            <div class="row">
+                <button id="convertBtn" class="btn primary">🔊 تبدیل به صدا</button>
+                <button id="clearBtn" class="btn ghost">🗑️ پاک کردن</button>
+                <small class="hint">میان‌بر: Ctrl + Enter</small>
+            </div>
+            <div id="status" class="status"></div>
+        </section>
+
+        <!-- پلیر -->
+        <section id="audioContainer" class="card" style="display:none;">
+            <h2>🎵 فایل صوتی</h2>
+            <audio id="audioPlayer" controls></audio>
+            <a id="downloadLink" class="btn secondary" download="speech.mp3">📥 دانلود</a>
+        </section>
+    </main>
 
     <script src="script.js"></script>
 </body>
