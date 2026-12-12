@@ -1,0 +1,20 @@
+{
+  "name": "alfred-backend-v2",
+  "version": "2.0.0",
+  "private": true,
+  "description": "ALFRED — Persian personal finance assistant (backend v2)",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node main-server/server.js",
+    "start:tts": "node tts/server.js",
+    "start:stt": "node stt/server.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.0.0",
+    "cors": "^2.8.5",
+    "express": "^4.21.0",
+    "jalaali-js": "^1.2.7",
+    "multer": "^2.0.0"
+  }
+}
